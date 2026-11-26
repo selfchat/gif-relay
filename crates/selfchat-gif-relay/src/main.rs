@@ -192,23 +192,21 @@ mod tests {
 
     #[test]
     fn a_key_file_wins_and_spaces_are_trimmed() {
-        let dir = std::env::temp_dir().join(format!("gif-relay-test-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
-        let file = dir.join("klipy");
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("klipy");
         std::fs::write(&file, "from-file\n").unwrap();
         let run = Run { klipy_key: Some("ignored".into()), klipy_key_file: Some(file), giphy_key: Some("  g  ".into()), ..Run::default() };
         let s = services(&run).unwrap();
         assert_eq!(s.iter().map(|s| s.key.as_str()).collect::<Vec<_>>(), ["from-file", "g"]);
         let none = Run { klipy_key: Some(" ".into()), ..Run::default() };
         assert!(services(&none).is_err());
-        std::fs::remove_dir_all(dir).ok();
     }
 
     #[test]
     fn the_key_is_made_once_and_kept() {
-        let dir = std::env::temp_dir().join(format!("gif-relay-key-{}", std::process::id()));
-        let first = secret(&dir).unwrap();
-        assert_eq!(secret(&dir).unwrap(), first);
-        std::fs::remove_dir_all(dir).ok();
+        let dir = tempfile::tempdir().unwrap();
+        let data = dir.path().join("data");
+        let first = secret(&data).unwrap();
+        assert_eq!(secret(&data).unwrap(), first);
     }
 }
