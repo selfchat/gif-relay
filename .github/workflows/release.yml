@@ -1,0 +1,53 @@
+name: Release
+
+# A vX.Y.Z tag publishes the Docker image ghcr.io/selfchat/gif-relay
+# (tagged with the version and latest) and a GitHub release.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+  packages: write
+
+jobs:
+  image:
+    name: Docker image
+    # Wherever releases run; it needs Docker.
+    runs-on: ${{ fromJSON(vars.RELEASE_RUNNER || '"ubuntu-latest"') }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # The build fetches selfchat-proto from the private selfchat/proto
+      # through an SSH agent holding its deploy key, started for this job
+      # only. Nothing of the key goes in the image.
+      - name: Build and push
+        env:
+          KEY: ${{ secrets.PROTO_DEPLOY_KEY }}
+          TOKEN: ${{ github.token }}
+          ACTOR: ${{ github.actor }}
+        run: |
+          set -euo pipefail
+          version="${GITHUB_REF_NAME#v}"
+          image=ghcr.io/selfchat/gif-relay
+          eval "$(ssh-agent -s)"
+          trap 'ssh-agent -k >/dev/null' EXIT
+          printf '%s\n' "$KEY" | ssh-add - >/dev/null
+          printf '%s' "$TOKEN" | docker login ghcr.io -u "$ACTOR" --password-stdin
+          trap 'ssh-agent -k >/dev/null; docker logout ghcr.io >/dev/null' EXIT
+          DOCKER_BUILDKIT=1 docker build --ssh default -f deploy/Dockerfile \
+            --label org.opencontainers.image.source=https://github.com/selfchat/gif-relay \
+            --label "org.opencontainers.image.version=$version" \
+            -t "$image:$version" -t "$image:latest" .
+          docker push "$image:$version"
+          docker push "$image:latest"
+
+  release:
+    name: GitHub release
+    runs-on: ${{ fromJSON(vars.RELEASE_RUNNER || '"ubuntu-latest"') }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # A self-hosted runner may not have gh; GitHub's machines do.
+      - run: command -v gh >/dev/null || (sudo -E apt-get update && sudo -E apt-get install -y gh)
+      - run: gh release create "$GITHUB_REF_NAME" --generate-notes --title "selfchat-gif-relay $GITHUB_REF_NAME"
+        env:
+          GH_TOKEN: ${{ github.token }}

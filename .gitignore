@@ -10,3 +10,6 @@ selfchat-data/
 .env.*
 *.pem
 *.key
+
+# The example is the one to commit.
+!.env.example

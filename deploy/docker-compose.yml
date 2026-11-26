@@ -1,0 +1,31 @@
+# selfchat GIF relay. No domain, certificate or web server needed.
+#
+#   cp .env.example .env        # then put your GIF service key in .env
+#   docker compose up -d
+#   docker compose exec gif-relay selfchat-gif-relay address
+#
+# The last line prints the address to paste into the app: Settings ›
+# Media › GIFs › Your own GIF relay.
+
+services:
+  gif-relay:
+    image: ghcr.io/selfchat/gif-relay:latest
+    # Or build it here (selfchat/proto is private for now, so this borrows
+    # your SSH agent): docker compose build
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+      ssh: [default]
+    container_name: selfchat-gif-relay
+    restart: unless-stopped
+    # The machine's own network, so devices can connect directly instead
+    # of through a relay; open SELFCHAT_PORT (UDP) in your firewall.
+    network_mode: host
+    # The keys and settings, from the .env file next to this one. Never
+    # commit .env.
+    env_file: .env
+    volumes:
+      - gif-relay-data:/var/lib/selfchat-gif-relay # its key: back this up to keep its address
+
+volumes:
+  gif-relay-data:

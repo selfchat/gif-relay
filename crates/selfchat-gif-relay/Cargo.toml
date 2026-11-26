@@ -1,0 +1,20 @@
+[package]
+name = "selfchat-gif-relay"
+description = "The selfchat GIF relay: GIF search for selfchat apps without a key of their own."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+selfchat-proto.workspace = true
+selfchat-gifs.workspace = true
+anyhow.workspace = true
+clap.workspace = true
+iroh.workspace = true
+iroh-mainline-address-lookup.workspace = true
+rand.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
