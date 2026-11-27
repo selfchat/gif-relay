@@ -13,6 +13,7 @@
 //! never fetches an address a device gives it, only the GIF service's own.
 
 use std::collections::{HashMap, VecDeque};
+use std::future::Future;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -125,6 +126,30 @@ struct Trending {
     more: bool,
 }
 
+/// Makes concurrent identical work happen once: the first caller for a key
+/// does it, and everyone who arrives while it runs waits for that answer.
+/// If the first caller is cancelled, one of the waiters takes over.
+struct Flights<V>(Mutex<HashMap<String, Arc<tokio::sync::OnceCell<V>>>>);
+
+impl<V> Default for Flights<V> {
+    fn default() -> Self {
+        Self(Mutex::default())
+    }
+}
+
+impl<V: Clone> Flights<V> {
+    async fn run<F: Future<Output = V>>(&self, key: &str, work: F) -> V {
+        let cell = self.0.lock().unwrap_or_else(|p| p.into_inner()).entry(key.to_owned()).or_default().clone();
+        let value = cell.get_or_init(|| work).await.clone();
+        // Done: the next caller starts afresh (and finds the answer kept).
+        let mut flights = self.0.lock().unwrap_or_else(|p| p.into_inner());
+        if flights.get(key).is_some_and(|c| Arc::ptr_eq(c, &cell)) {
+            flights.remove(key);
+        }
+        value
+    }
+}
+
 /// A GIF service client: searches and fetches GIFs, remembering what it found.
 pub struct Gifs {
     /// One or both services; with both, each search asks both and mixes
@@ -138,6 +163,12 @@ pub struct Gifs {
     found: Mutex<(HashMap<String, Found>, VecDeque<String>)>,
     trending: Mutex<HashMap<(GifProvider, u32), Trending>>,
     cache: Mutex<ByteCache>,
+    /// Searches and GIF fetches under way, so the same one asked for by many
+    /// at once goes to the GIF service once.
+    searching: Flights<Result<(Vec<Gif>, bool)>>,
+    fetching: Flights<Result<Arc<Vec<u8>>>>,
+    /// Where KLIPY searches go (changed only by tests).
+    klipy_base: String,
 }
 
 impl Gifs {
@@ -164,6 +195,9 @@ impl Gifs {
             found: Mutex::default(),
             trending: Mutex::default(),
             cache: Mutex::new(ByteCache::new(options.cache_bytes, options.cache_for)),
+            searching: Flights::default(),
+            fetching: Flights::default(),
+            klipy_base: "https://api.klipy.com/api/v1".into(),
             options,
         }
     }
@@ -199,6 +233,12 @@ impl Gifs {
     }
 
     async fn search_one(&self, service: &GifService, query: &str, page: u32) -> Result<(Vec<Gif>, bool)> {
+        // The same search asked at once is asked of the service once.
+        let key = format!("{}\n{page}\n{query}", service.provider.name());
+        self.searching.run(&key, self.ask_service(service, query, page)).await
+    }
+
+    async fn ask_service(&self, service: &GifService, query: &str, page: u32) -> Result<(Vec<Gif>, bool)> {
         let trending = query.is_empty();
         if trending {
             let kept = {
@@ -214,7 +254,7 @@ impl Gifs {
         }
         let req = match service.provider {
             GifProvider::Klipy => {
-                let base = format!("https://api.klipy.com/api/v1/{}/gifs", service.key);
+                let base = format!("{}/{}/gifs", self.klipy_base, service.key);
                 let req = if trending {
                     self.http.get(format!("{base}/trending"))
                 } else {
@@ -303,6 +343,13 @@ impl Gifs {
         if !gif_host(url) {
             return Err(GifError::NotFound);
         }
+        self.fetching.run(url, self.fetch_kept(url)).await
+    }
+
+    /// The GIF from the cache, or fetched and kept. Only one runs at a time
+    /// for an address (see `fetching`), and the cache is looked at again
+    /// first, in case the one before it just kept it.
+    async fn fetch_kept(&self, url: &str) -> Result<Arc<Vec<u8>>> {
         if let Some(b) = self.cache.lock().unwrap_or_else(|p| p.into_inner()).get(url) {
             return Ok(b);
         }
@@ -596,5 +643,124 @@ mod tests {
         let g = Gifs::new(GifService::klipy("k"));
         assert_eq!(g.part("klipy-1", true, 0, 100).await, Err(GifError::NotFound));
         assert_eq!(g.cached_part("klipy-1", true, 0, 100), Err(GifError::NotFound));
+    }
+}
+
+#[cfg(test)]
+mod concurrency_tests {
+    use super::*;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    use tokio::task::JoinSet;
+
+    /// A fake GIF service: answers every request with `body` after a short
+    /// wait (so requests overlap), and counts the requests it got.
+    async fn fake_upstream(body: &'static str, content_type: &'static str) -> (String, Arc<AtomicUsize>) {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}", listener.local_addr().unwrap());
+        let calls = Arc::new(AtomicUsize::new(0));
+        let n = calls.clone();
+        tokio::spawn(async move {
+            loop {
+                let Ok((mut sock, _)) = listener.accept().await else { return };
+                n.fetch_add(1, Ordering::SeqCst);
+                tokio::spawn(async move {
+                    let mut buf = [0u8; 2048];
+                    let _ = sock.read(&mut buf).await;
+                    tokio::time::sleep(Duration::from_millis(150)).await;
+                    let head = format!("HTTP/1.1 200 OK\r\ncontent-type: {content_type}\r\ncontent-length: {}\r\nconnection: close\r\n\r\n", body.len());
+                    let _ = sock.write_all(head.as_bytes()).await;
+                    let _ = sock.write_all(body.as_bytes()).await;
+                    let _ = sock.shutdown().await;
+                });
+            }
+        });
+        (url, calls)
+    }
+
+    #[tokio::test]
+    async fn one_gif_fetched_by_many_at_once_is_fetched_from_the_service_once() {
+        let (base, calls) = fake_upstream("GIF89a-bytes", "image/gif").await;
+        let g = Arc::new(Gifs::new(GifService::klipy("k")));
+        let url = format!("{base}/a.gif");
+        let mut set = JoinSet::new();
+        for _ in 0..40 {
+            let (g, url) = (g.clone(), url.clone());
+            set.spawn(async move { g.fetching.run(&url, g.fetch_kept(&url)).await });
+        }
+        while let Some(r) = set.join_next().await {
+            assert_eq!(r.unwrap().unwrap().as_slice(), b"GIF89a-bytes");
+        }
+        assert_eq!(calls.load(Ordering::SeqCst), 1);
+        // And it's kept: asking again doesn't go back to the service.
+        g.fetching.run(&url, g.fetch_kept(&url)).await.unwrap();
+        assert_eq!(calls.load(Ordering::SeqCst), 1);
+    }
+
+    #[tokio::test]
+    async fn the_same_search_made_by_many_at_once_is_asked_of_the_service_once() {
+        let (base, calls) = fake_upstream(r#"{"data":{"data":[],"has_next":false}}"#, "application/json").await;
+        let mut g = Gifs::new(GifService::klipy("k"));
+        g.klipy_base = base;
+        let g = Arc::new(g);
+        // Both a word and trending (empty), which is also kept afterwards.
+        for (query, expected) in [("cats", 1), ("", 2)] {
+            let mut set = JoinSet::new();
+            for _ in 0..40 {
+                let g = g.clone();
+                set.spawn(async move { g.search(query, 1).await });
+            }
+            while let Some(r) = set.join_next().await {
+                assert!(r.unwrap().is_ok());
+            }
+            assert_eq!(calls.load(Ordering::SeqCst), expected, "query {query:?}");
+        }
+        // A different search is a different request.
+        g.search("dogs", 1).await.unwrap();
+        assert_eq!(calls.load(Ordering::SeqCst), 3);
+    }
+
+    #[tokio::test]
+    async fn a_cancelled_first_caller_does_not_leave_the_others_waiting() {
+        let flights: Arc<Flights<u32>> = Arc::default();
+        let runs = Arc::new(AtomicUsize::new(0));
+        let first = {
+            let (f, r) = (flights.clone(), runs.clone());
+            tokio::spawn(async move {
+                f.run("k", async {
+                    r.fetch_add(1, Ordering::SeqCst);
+                    std::future::pending::<u32>().await
+                })
+                .await
+            })
+        };
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        let second = {
+            let (f, r) = (flights.clone(), runs.clone());
+            tokio::spawn(async move {
+                f.run("k", async {
+                    r.fetch_add(1, Ordering::SeqCst);
+                    7
+                })
+                .await
+            })
+        };
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        first.abort();
+        assert_eq!(tokio::time::timeout(Duration::from_secs(5), second).await.unwrap().unwrap(), 7);
+        assert_eq!(runs.load(Ordering::SeqCst), 2);
+        assert!(flights.0.lock().unwrap().is_empty());
+    }
+
+    #[test]
+    fn reading_the_cache_as_an_entry_expires_gives_the_whole_gif_or_nothing() {
+        // An entry is checked for age and returned under one lock, and the
+        // reader keeps its own Arc: a GIF already handed out stays whole.
+        let mut c = ByteCache::new(100, Duration::from_millis(30));
+        c.put("a", Arc::new(vec![1; 8]));
+        let held = c.get("a").unwrap();
+        std::thread::sleep(Duration::from_millis(50));
+        assert!(c.get("a").is_none());
+        assert_eq!(held.len(), 8);
     }
 }
