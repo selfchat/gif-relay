@@ -1,0 +1,21 @@
+[package]
+name = "selfchat-gifs"
+description = "selfchat GIF search: asks the GIF service and fetches GIFs. Used by the GIF relay, the mailbox server and the app."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+selfchat-proto.workspace = true
+futures-util.workspace = true
+hex.workspace = true
+rand.workspace = true
+reqwest.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+tokio.workspace = true
