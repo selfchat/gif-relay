@@ -224,4 +224,33 @@ mod tests {
         assert_eq!(minutes(Duration::from_secs(61)), 2);
         assert_eq!(minutes(Duration::ZERO), 1);
     }
+
+    #[test]
+    fn a_burst_of_threads_cannot_slip_past_a_limit() {
+        // Checking and counting happen under one lock: with a limit of 5,
+        // exactly 5 of 64 simultaneous requests get through, for the
+        // account, the address and the total alike.
+        let l = std::sync::Arc::new(limiter(5, 0, 0));
+        let by_address = std::sync::Arc::new(limiter(0, 7, 0));
+        let in_all = std::sync::Arc::new(limiter(0, 0, 9));
+        let gate = std::sync::Arc::new(std::sync::Barrier::new(64));
+        let ip: IpAddr = "192.0.2.9".parse().unwrap();
+        let handles: Vec<_> = (0..64)
+            .map(|i| {
+                let (l, a, t, gate) = (l.clone(), by_address.clone(), in_all.clone(), gate.clone());
+                std::thread::spawn(move || {
+                    gate.wait();
+                    (
+                        l.take(Kind::Search, "alice", None).is_ok(),
+                        a.take(Kind::Search, &format!("acct{i}"), Some(ip)).is_ok(),
+                        t.take(Kind::Search, &format!("acct{i}"), None).is_ok(),
+                    )
+                })
+            })
+            .collect();
+        let results: Vec<_> = handles.into_iter().map(|h| h.join().unwrap()).collect();
+        assert_eq!(results.iter().filter(|r| r.0).count(), 5);
+        assert_eq!(results.iter().filter(|r| r.1).count(), 7);
+        assert_eq!(results.iter().filter(|r| r.2).count(), 9);
+    }
 }

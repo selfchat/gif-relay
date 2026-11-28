@@ -439,4 +439,23 @@ mod tests {
         assert_eq!(address_of(&secret), address_of(&secret));
         assert_ne!(address_of(&secret), address_of(&[8u8; 32]));
     }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn a_burst_of_requests_at_once_gets_only_what_the_limit_allows() {
+        // No GIF service: each search fails, but counts. 3 allowed of 50.
+        let relay = Arc::new(Relay::new(vec![], limits(3, 0), 0));
+        let (cert, remote) = device();
+        let mut set = tokio::task::JoinSet::new();
+        for _ in 0..50 {
+            let (relay, cert, remote) = (relay.clone(), cert.clone(), remote.clone());
+            set.spawn(async move { relay.handle(&remote, None, MailboxRequest::GifSearch { cert, query: "cats".into(), page: 1 }).await });
+        }
+        let mut limited = 0;
+        while let Some(r) = set.join_next().await {
+            if matches!(r.unwrap(), MailboxResponse::Error { code: Some(ErrorCode::RateLimited), .. }) {
+                limited += 1;
+            }
+        }
+        assert_eq!(limited, 47);
+    }
 }
