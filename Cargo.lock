@@ -2932,7 +2932,7 @@ checksum = "5b55fb86dfd3a2f5f76ea78310a88f96c4ea21a3031f8d212443d56123fd0521"
 
 [[package]]
 name = "selfchat-gif-relay"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anyhow",
  "clap",
@@ -2949,7 +2949,7 @@ dependencies = [
 
 [[package]]
 name = "selfchat-gifs"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "futures-util",
  "hex",
@@ -2964,8 +2964,8 @@ dependencies = [
 
 [[package]]
 name = "selfchat-proto"
-version = "0.26.0"
-source = "git+https://github.com/selfchat/proto?tag=v0.26.0#cfb264551e3e2024ada8633d8fa0625d36cfef6c"
+version = "0.27.0"
+source = "git+https://github.com/selfchat/proto?tag=v0.27.0#8ae3d66b0fc5978fa9c8413a97c88100139cb641"
 dependencies = [
  "base64 0.22.1",
  "bip39",
