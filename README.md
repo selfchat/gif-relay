@@ -59,7 +59,7 @@ the same settings in the environment.
 ## In this repository
 
 - `crates/selfchat-gifs`: GIF search itself, the one copy the GIF relay,
-  the mailbox server (selfchat/server) and the app all use.
+  the mailbox server (selfchat/mailbox-server) and the app all use.
 - `crates/selfchat-gif-relay`: the GIF relay.
 - `deploy`: the Docker image, `docker-compose.yml` and `.env.example`.
 
@@ -71,7 +71,7 @@ everything else (see CONTRIBUTING.md).
 The other parts of selfchat each have their own repository:
 [selfchat/client](https://github.com/selfchat/client) (the app),
 [selfchat/proto](https://github.com/selfchat/proto) (the protocol),
-[selfchat/server](https://github.com/selfchat/server) (the mailbox server
+[selfchat/mailbox-server](https://github.com/selfchat/mailbox-server) (the mailbox server
 and the push relay) and
 [selfchat/community](https://github.com/selfchat/community) (the
 community server).

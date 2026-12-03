@@ -2,7 +2,7 @@
 //! fetches the GIFs itself.
 //!
 //! One copy, used by everything that searches GIFs: the mailbox server
-//! (selfchat/server) for its owners and their friends, the GIF relay in
+//! (selfchat/mailbox-server) for its owners and their friends, the GIF relay in
 //! this repository for apps without a key of their own, and the app when
 //! someone chooses to search directly with their own key.
 //!
