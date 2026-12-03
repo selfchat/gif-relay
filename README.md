@@ -73,7 +73,7 @@ The other parts of selfchat each have their own repository:
 [selfchat/proto](https://github.com/selfchat/proto) (the protocol),
 [selfchat/mailbox-server](https://github.com/selfchat/mailbox-server) (the mailbox server
 and the push relay) and
-[selfchat/community](https://github.com/selfchat/community) (the
+[selfchat/community-server](https://github.com/selfchat/community-server) (the
 community server).
 
 Licensed under the [AGPL-3.0-or-later](LICENSE).
