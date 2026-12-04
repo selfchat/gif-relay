@@ -10,8 +10,7 @@
 services:
   gif-relay:
     image: ghcr.io/selfchat/gif-relay:latest
-    # Or build it here (selfchat/proto is private for now, so this borrows
-    # your SSH agent): docker compose build
+    # Or build it here (this borrows your SSH agent): docker compose build
     build:
       context: ..
       dockerfile: deploy/Dockerfile
