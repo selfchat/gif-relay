@@ -4,7 +4,7 @@ The server that searches GIFs for selfchat apps without a key of their
 own, so GIFs work out of the box and the GIF service never sees who's
 searching. The key for the GIF service stays on the GIF relay, never in
 the app. selfchat runs one; anyone can run their own and point their app
-at it.
+at it. Like all of selfchat, it's free and open source.
 
 The app reaches it the way it reaches a mailbox server: by its address,
 over an encrypted connection, with no domain, certificate or open web
@@ -68,12 +68,27 @@ Releases: a `vX.Y.Z` tag publishes the image
 `selfchat-gifs` by that tag, on the same `selfchat-proto` tag as
 everything else (see CONTRIBUTING.md).
 
-The other parts of selfchat each have their own repository:
-[selfchat/client](https://github.com/selfchat/client) (the app),
-[selfchat/proto](https://github.com/selfchat/proto) (the protocol),
-[selfchat/mailbox-server](https://github.com/selfchat/mailbox-server) (the mailbox server
-and the push relay) and
-[selfchat/community-server](https://github.com/selfchat/community-server) (the
-community server).
+## Contributing
 
-Licensed under the [AGPL-3.0-or-later](LICENSE).
+Issues and pull requests are welcome. Start with [CONTRIBUTING.md](CONTRIBUTING.md):
+how we pick up work, branch, write and release. Found a security problem?
+Please don't open an issue: report it privately from the
+[Security tab](https://github.com/selfchat/gif-relay/security).
+
+## selfchat's repositories
+
+| Repository | What's in it |
+| --- | --- |
+| [client](https://github.com/selfchat/client) | The app, for Windows, macOS and Linux |
+| [proto](https://github.com/selfchat/proto) | The protocol, shared by the app and every server |
+| [mailbox-server](https://github.com/selfchat/mailbox-server) | The mailbox server, which holds your messages while you're offline, and the push relay |
+| [community-server](https://github.com/selfchat/community-server) | The community server |
+| [gif-relay](https://github.com/selfchat/gif-relay) | The GIF relay (you are here) |
+| [website](https://github.com/selfchat/website) | The landing page and guides |
+| [client-releases](https://github.com/selfchat/client-releases), [mailbox-server-releases](https://github.com/selfchat/mailbox-server-releases), [community-server-releases](https://github.com/selfchat/community-server-releases) | Downloads, built from the source by GitHub Actions |
+
+## Licence
+
+The GIF relay is free software under the [GNU Affero General Public
+License v3.0 or later](LICENSE). If you run a changed version for other
+people to use, you have to publish your changes under the same licence.
