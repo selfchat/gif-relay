@@ -1,20 +1,13 @@
 # syntax=docker/dockerfile:1
 # Image for selfchat-gif-relay (x86-64 and ARM64).
-# Build from the repository root: docker build --ssh default -f deploy/Dockerfile .
-# selfchat-proto comes from selfchat/proto, private for now, so the build
-# borrows your SSH agent (--ssh default) to fetch it. Nothing of the key
-# stays in the image. The GIF service keys never go in the image: they
-# come from the environment when it runs (see docker-compose.yml).
+# Build from the repository root: docker build -f deploy/Dockerfile .
+# selfchat-proto comes from the public selfchat/proto over https. The GIF service
+# keys never go in the image: they come from the environment when it runs (see docker-compose.yml).
 
 FROM rust:1-bookworm AS build
 WORKDIR /src
 COPY . .
-ENV CARGO_NET_GIT_FETCH_WITH_CLI=true
-# GitHub's published SSH host key, and https rewritten to SSH for selfchat/proto.
-RUN mkdir -p -m 0700 /root/.ssh \
- && echo 'github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl' > /root/.ssh/known_hosts \
- && git config --global url."git@github.com:selfchat/proto".insteadOf "https://github.com/selfchat/proto"
-RUN --mount=type=ssh cargo build --release -p selfchat-gif-relay --locked
+RUN cargo build --release -p selfchat-gif-relay --locked
 
 FROM debian:bookworm-slim
 RUN apt-get update \

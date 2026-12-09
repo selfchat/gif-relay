@@ -10,11 +10,10 @@
 services:
   gif-relay:
     image: ghcr.io/selfchat/gif-relay:latest
-    # Or build it here (this borrows your SSH agent): docker compose build
+    # Or build it here: docker compose build
     build:
       context: ..
       dockerfile: deploy/Dockerfile
-      ssh: [default]
     container_name: selfchat-gif-relay
     restart: unless-stopped
     # The machine's own network, so devices can connect directly instead
