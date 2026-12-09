@@ -17,24 +17,17 @@ jobs:
     runs-on: ${{ fromJSON(vars.RELEASE_RUNNER || '"ubuntu-latest"') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      # The build fetches selfchat-proto from the private selfchat/proto
-      # through an SSH agent holding its deploy key, started for this job
-      # only. Nothing of the key goes in the image.
       - name: Build and push
         env:
-          KEY: ${{ secrets.PROTO_DEPLOY_KEY }}
           TOKEN: ${{ github.token }}
           ACTOR: ${{ github.actor }}
         run: |
           set -euo pipefail
           version="${GITHUB_REF_NAME#v}"
           image=ghcr.io/selfchat/gif-relay
-          eval "$(ssh-agent -s)"
-          trap 'ssh-agent -k >/dev/null' EXIT
-          printf '%s\n' "$KEY" | ssh-add - >/dev/null
           printf '%s' "$TOKEN" | docker login ghcr.io -u "$ACTOR" --password-stdin
-          trap 'ssh-agent -k >/dev/null; docker logout ghcr.io >/dev/null' EXIT
-          DOCKER_BUILDKIT=1 docker build --ssh default -f deploy/Dockerfile \
+          trap 'docker logout ghcr.io >/dev/null' EXIT
+          DOCKER_BUILDKIT=1 docker build -f deploy/Dockerfile \
             --label org.opencontainers.image.source=https://github.com/selfchat/gif-relay \
             --label "org.opencontainers.image.version=$version" \
             -t "$image:$version" -t "$image:latest" .
