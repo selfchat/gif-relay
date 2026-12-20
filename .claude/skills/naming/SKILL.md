@@ -42,7 +42,7 @@ code that needs it.
 | **selfchat** | The project and the app. Always lower case, even starting a sentence ("selfchat updates itself"). | Selfchat, SelfChat, self chat |
 | **the app** | selfchat on a computer or phone. Its repository is selfchat/client; that's a repository name only. | the client, the desktop client |
 | **selfchat-server** | The server program: one binary and one Docker image (`ghcr.io/selfchat/server`). It runs as a mailbox server, a community server, or both. | the node, the backend, the daemon |
-| **selfchat 0.2.1**, **selfchat-server 0.13.0** | Versions: the name, a space, the number. Tags are `v0.2.1` (downloads in selfchat/client-releases), and `server-v0.13.0` in selfchat/mailbox-server-releases. | v0.2.1 in prose, server 0.13 |
+| **selfchat 0.2.1**, **selfchat-server 0.13.0** | Versions: the name, a space, the number. Tags are `v0.2.1` and `v0.13.0`, with downloads on each repository's own releases page. | v0.2.1 in prose, server 0.13 |
 
 ## People and accounts
 
